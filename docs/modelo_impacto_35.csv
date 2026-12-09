@@ -1,20 +1,23 @@
-seccion,variable,descripcion,valor,unidad,fuente_o_supuesto
-Parametros_base,N,Ordenes COD evaluadas por mes,100,ordenes,Base normalizada por cada 100 pedidos
-Parametros_base,TE0,Tasa de entrega actual de partida,0.70,proporcion,Supuesto conservador (cuenta nueva con 0 ordenes)
-Parametros_prevencion,p_dir,Porcentaje de ordenes con direccion incompleta pre-despacho,0.12,proporcion,Supuesto operativo / medible via address_validation
-Parametros_prevencion,f_dir,Porcentaje de direcciones incompletas que terminan en devolucion,0.50,proporcion,Supuesto conservador
-Parametros_prevencion,c_dir,Porcentaje de compradores que completan el dato al ser contactados,0.60,proporcion,Supuesto conservador
-Parametros_rescate,p_nov,Porcentaje de ordenes que entran en novedad en transito,0.15,proporcion,Supuesto operativo
-Parametros_rescate,r0,Tasa de rescate de novedades sin priorizacion ni doble salida,0.30,proporcion,Supuesto linea base
-Parametros_rescate,r1,Tasa de rescate con Radar + reloj + wa.me + nota tecnica,0.55,proporcion,Supuesto con Shield COD
-Parametros_router,delta_p_router,Puntos porcentuales ganados por mejor transportadora (MEAR + quote_shipping),0.02,proporcion,Supuesto conservador (+2 pp)
-Parametros_financieros,flete_ida_promedio_cop,Flete ida COD promedio real cotizado en Colombia,18500,COP,Promedio real de quote_shipping (Bogota/Medellin/Cali/Barranquilla/Bucaramanga)
-Parametros_financieros,doble_flete_devolucion_cop,Costo estimado por devolucion (flete ida + flete retorno),37000,COP,Flete ida + retorno (factor conservador 2x)
-Resultado,Entregadas_base,N * TE0,70.00,ordenes,Cifra de partida
-Resultado,Delta_Prevencion,N * p_dir * f_dir * c_dir,3.60,ordenes,Aporte Auditor Geografico Pre-Despacho
-Resultado,Delta_Rescate,N * p_nov * (r1 - r0),3.75,ordenes,Aporte Radar de Novedades + Doble Salida
-Resultado,Delta_Router,N * delta_p_router,2.00,ordenes,Aporte Smart Carrier Router (MEAR)
-Resultado,Delta_Total_Entregas,Delta_Prevencion + Delta_Rescate + Delta_Router,9.35,ordenes,Mejora total estimada (+9.35 pp)
-Resultado,Entregadas_esperada,Entregadas_base + Delta_Total_Entregas,79.35,ordenes,Cifra esperada conservadora (~79 entregadas por cada 100)
-Resultado_secundario,Fletes_devolucion_evitados_mes,Delta_Total_Entregas * doble_flete_devolucion_cop,345950,COP,Dato financiero secundario (criterio 35% mide ordenes entregadas)
-Nota,Solapamiento,Efectos de prevencion y rescate pueden solaparse parcialmente; se reporta estimado conservador de +9 entregas por cada 100,9,ordenes,Declaracion metodologica transparente
+seccion,variable,descripcion,pesimista,base,optimista,unidad,fuente_o_supuesto
+Formula,Entregadas,N*TE0 + N*p_dir*f_dir*c_dir + N*p_nov*(r1-r0) + N*delta_p_router,,,,ordenes,Modelo aditivo transparente
+Parametros_base,N,Ordenes COD evaluadas,100,100,100,ordenes,Base normalizada por cada 100 pedidos
+Parametros_base,TE0,Tasa de entrega de partida,0.70,0.70,0.70,proporcion,Supuesto (cuenta nueva con 0 ordenes; se reemplaza con analyze_sales)
+Parametros_prevencion,p_dir,Ordenes con direccion incompleta antes de despachar,0.08,0.12,0.15,proporcion,Supuesto operativo (medible via address_validation)
+Parametros_prevencion,f_dir,Direcciones incompletas que terminan en devolucion,0.40,0.50,0.60,proporcion,Supuesto
+Parametros_prevencion,c_dir,Compradores que completan el dato al ser contactados,0.40,0.60,0.70,proporcion,Supuesto
+Parametros_rescate,p_nov,Ordenes que entran en novedad en transito,0.10,0.15,0.20,proporcion,Supuesto operativo
+Parametros_rescate,r0,Rescate de novedades sin priorizacion,0.30,0.30,0.30,proporcion,Supuesto linea base
+Parametros_rescate,r1,Rescate con reloj + wa.me + nota tecnica,0.40,0.55,0.65,proporcion,Supuesto con Shield COD
+Parametros_router,delta_p_router,Puntos ganados por elegir transportadora con MEAR,0.005,0.02,0.03,proporcion,Supuesto
+Parametros_financieros,flete_ida_cop,Flete ida COD promedio,19000,19000,19000,COP,Real: promedio $18.971 de 58 tarifas quote_shipping (redondeado)
+Parametros_financieros,costo_devolucion_cop,Flete ida + flete retorno,38000,38000,38000,COP,Supuesto: retorno = ida
+Resultado,Entregadas_partida,N*TE0,70.00,70.00,70.00,ordenes,Cifra de partida
+Resultado,Delta_Prevencion,N*p_dir*f_dir*c_dir,1.28,3.60,6.30,ordenes,Pestana Antes de enviar
+Resultado,Delta_Rescate,N*p_nov*(r1-r0),1.00,3.75,7.00,ordenes,Pestana Novedades
+Resultado,Delta_Router,N*delta_p_router,0.50,2.00,3.00,ordenes,Mapa COD + router MEAR
+Resultado,Delta_Total,Suma de aportes,2.78,9.35,16.30,ordenes,Mejora estimada
+Resultado,Entregadas_esperadas,Partida + Delta_Total,72.78,79.35,86.30,ordenes,Cifra esperada (se reporta 73 / 79 / 86)
+Resultado,Devoluciones,N - Entregadas_esperadas,27.22,20.65,13.70,ordenes,Partida: 30
+Resultado,Reduccion_devoluciones,1 - Devoluciones/30,9.3%,31.2%,54.3%,porcentaje,
+Resultado_secundario,Fletes_devolucion_evitados,Delta_Total*costo_devolucion_cop,105640,355300,619400,COP por cada 100 pedidos,Dato secundario
+Nota,Solapamiento,Prevencion y rescate pueden solaparse; por eso se reporta el entero hacia abajo,,,,,Declaracion metodologica

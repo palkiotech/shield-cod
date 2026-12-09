@@ -82,6 +82,6 @@ export function auditColombianAddress(order) {
     action,
     issues,
     suggestedQuestion,
-    engine: "Reglas Geográficas CO (Local)"
+    engine: "Reglas CO (sin IA)"
   };
 }

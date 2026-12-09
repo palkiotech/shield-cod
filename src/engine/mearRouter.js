@@ -12,8 +12,11 @@
  *  - buyer_type y risk_label se muestran literales sin ramificar sobre sus textos.
  */
 
-// Base de efectividad estimada por ciudad/transportadora (SUPUESTO DECLARADO;
-// cuenta nueva sin historial propio; ajustable por el operador en el simulador).
+// Probabilidad de entrega por ciudad/transportadora: SUPUESTO DECLARADO, NO es dato del MCP.
+// La cuenta es nueva y no tiene historial. Cuando haya órdenes, se reemplaza por la
+// efectividad real de la cuenta (prompt oficial `analyze_sales`: ENTREGADO vs DEVOLUCION EXITOSA).
+// Los fletes y la disponibilidad de cada transportadora SÍ son reales (quote_shipping).
+export const PE_SOURCE_LABEL = "Supuesto por ciudad/transportadora (cuenta sin historial)";
 export const CARRIER_BASE_PE = {
   BOGOTA: { VELOCES: 0.84, DOMINA: 0.82, ENVIA: 0.81, COORDINADORA: 0.80, TCC: 0.79, INTERRAPIDISIMO: 0.76 },
   MEDELLIN: { VELOCES: 0.82, ENVIA: 0.81, TCC: 0.79, DOMINA: 0.78, COORDINADORA: 0.77, INTERRAPIDISIMO: 0.74 },
@@ -34,9 +37,11 @@ export function interpretFingerprint(fp) {
   }
   const del = Number(fp.delivery_probability || 0);
   const ret = Number(fp.return_probability || 0);
+  const isSimulated = /SIMULADO/i.test(String(fp.source || ""));
   if (del === 0 && ret === 0) {
     return {
       hasSignal: false,
+      isSimulated,
       inTransitPct: null,
       summary: "Sin datos suficientes en ventana (0/0 no implica comprador riesgoso)",
       buyerTypeLiteral: fp.buyer_type || "Sin registro",
@@ -46,6 +51,7 @@ export function interpretFingerprint(fp) {
   const inTransitPct = Math.max(0, Math.round((100 - del - ret) * 10) / 10);
   return {
     hasSignal: true,
+    isSimulated,
     deliveryProb: del / 100,
     returnProb: ret / 100,
     inTransitPct,

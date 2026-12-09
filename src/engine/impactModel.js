@@ -19,8 +19,32 @@ export const DEFAULT_IMPACT_PARAMS = {
   r0: 0.30,            // 30% de novedades recuperadas sin priorización ni doble salida
   r1: 0.55,            // 55% de novedades recuperadas con Radar + reloj + mensaje + nota técnica
   deltaRouterPp: 0.02, // +2 pp de efectividad al elegir mejor transportadora vía quote_shipping + MEAR
-  avgOneWayFreight: 18500 // Promedio real observado en quote_shipping Colombia (COP)
+  avgOneWayFreight: 19000 // ≈ promedio real de 58 tarifas quote_shipping COD ($18.971), redondeado al paso del control
 };
+
+/**
+ * Análisis de sensibilidad (credibilidad del criterio 35 %).
+ * Tres juegos de supuestos sobre la misma fórmula. Ninguno es un dato medido:
+ * la cuenta es nueva, por eso se muestra el rango completo y no una sola cifra.
+ */
+export const IMPACT_SCENARIOS = {
+  pesimista: {
+    label: "Pesimista",
+    params: { ...DEFAULT_IMPACT_PARAMS, pDir: 0.08, fDir: 0.40, cDir: 0.40, pNov: 0.10, r0: 0.30, r1: 0.40, deltaRouterPp: 0.005 }
+  },
+  base: {
+    label: "Base",
+    params: { ...DEFAULT_IMPACT_PARAMS }
+  },
+  optimista: {
+    label: "Optimista",
+    params: { ...DEFAULT_IMPACT_PARAMS, pDir: 0.15, fDir: 0.60, cDir: 0.70, pNov: 0.20, r0: 0.30, r1: 0.65, deltaRouterPp: 0.03 }
+  }
+};
+
+export function calculateScenarios() {
+  return Object.entries(IMPACT_SCENARIOS).map(([key, s]) => ({ key, label: s.label, ...calculateImpact(s.params) }));
+}
 
 export function calculateImpact(params = {}) {
   const p = { ...DEFAULT_IMPACT_PARAMS, ...params };

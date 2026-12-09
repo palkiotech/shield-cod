@@ -2,30 +2,37 @@ import { auditColombianAddress } from "../engine/addressAuditor.js";
 import { sanitizeTextNoPII } from "../engine/maskPrivacy.js";
 
 /**
- * Adaptador Multi-Modelo Agnóstico (Plan v3):
- *  1) 'local'  -> Costo $0, instantáneo, funciona offline y en ventana de incógnito.
- *  2) 'gemini' -> Gemini Free API (gemini-2.5-flash) con API key opcional SOLO en sessionStorage.
- *  3) 'claude' -> Claude API (opcional BYOK en sessionStorage; si CORS o falta key, cae seguro a 'local').
+ * Adaptador de motores para la auditoría de direcciones:
+ *  1) 'claude' -> Claude API (recomendado; API key opcional SOLO en sessionStorage).
+ *  2) 'local'  -> Reglas geográficas de Colombia. NO es IA: expresiones regulares,
+ *                 $0, sin red. Es el respaldo cuando no hay key o falla la API.
+ *  3) 'gemini' -> Alternativa opcional (API key solo en sessionStorage).
+ *
+ * La IA principal de Shield COD es Claude conectado al MCP de Dropi con el prompt
+ * maestro (prompts/shield_cod_mcp_system_prompt.md). Esta página visualiza y
+ * aprueba lo que ese flujo produce.
  *
  * Seguridad: NUNCA se guarda ninguna API key en el repositorio ni en localStorage persistente.
  */
 
 const STORAGE_KEY = "shield_cod_ai_session_cfg";
+export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
+export const CLAUDE_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+
+function defaultConfig() {
+  return { provider: "local", geminiModel: "gemini-2.5-flash", claudeModel: DEFAULT_CLAUDE_MODEL, apiKey: "" };
+}
 
 export function loadAiConfig() {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return {
-        provider: "local",
-        geminiModel: "gemini-2.5-flash",
-        claudeModel: "claude-3-5-haiku-latest",
-        apiKey: ""
-      };
-    }
-    return JSON.parse(raw);
+    if (!raw) return defaultConfig();
+    const cfg = { ...defaultConfig(), ...JSON.parse(raw) };
+    // Migra configuraciones guardadas con modelos retirados.
+    if (!CLAUDE_MODELS.includes(cfg.claudeModel)) cfg.claudeModel = DEFAULT_CLAUDE_MODEL;
+    return cfg;
   } catch {
-    return { provider: "local", geminiModel: "gemini-2.5-flash", claudeModel: "claude-3-5-haiku-latest", apiKey: "" };
+    return defaultConfig();
   }
 }
 
@@ -46,8 +53,8 @@ export async function runSmartAddressAudit(order, cfg) {
     return {
       ...localAudit,
       engine: provider === "local"
-        ? "Modo Local (Heurística CO · $0)"
-        : `${provider.toUpperCase()} sin key → Fallback Local ($0)`
+        ? "Reglas CO (sin IA)"
+        : `${provider === "claude" ? "Claude" : "Gemini"} sin key → Reglas CO (sin IA)`
     };
   }
 
@@ -80,7 +87,7 @@ export async function runSmartAddressAudit(order, cfg) {
       const data = await resp.json();
       rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else if (provider === "claude") {
-      const model = cfg.claudeModel || "claude-3-5-haiku-latest";
+      const model = CLAUDE_MODELS.includes(cfg.claudeModel) ? cfg.claudeModel : DEFAULT_CLAUDE_MODEL;
       const resp = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: {
@@ -108,14 +115,14 @@ export async function runSmartAddressAudit(order, cfg) {
         riskLevel: ["ALTO", "MEDIO", "BAJO"].includes(parsed.riskLevel) ? parsed.riskLevel : localAudit.riskLevel,
         issues: Array.isArray(parsed.issues) && parsed.issues.length ? parsed.issues.map(sanitizeTextNoPII) : localAudit.issues,
         suggestedQuestion: sanitizeTextNoPII(parsed.suggestedQuestion),
-        engine: provider === "gemini" ? `Gemini Free (${cfg.geminiModel || "gemini-2.5-flash"})` : `Claude API (${cfg.claudeModel || "claude-3-5-haiku"})`
+        engine: provider === "gemini" ? `Gemini (${cfg.geminiModel || "gemini-2.5-flash"})` : `Claude (${CLAUDE_MODELS.includes(cfg.claudeModel) ? cfg.claudeModel : DEFAULT_CLAUDE_MODEL})`
       };
     }
     throw new Error("Respuesta JSON incompleta");
   } catch (err) {
     return {
       ...localAudit,
-      engine: `Fallback Local (${provider} no disponible: ${err.message})`
+      engine: `Reglas CO (sin IA) · ${provider === "claude" ? "Claude" : "Gemini"} no respondió: ${err.message}`
     };
   }
 }

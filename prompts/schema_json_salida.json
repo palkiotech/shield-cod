@@ -1,13 +1,47 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ShieldCODMaskedPayload",
-  "description": "Contrato JSON 100% enmascarado entre un asistente conectado al MCP oficial de Dropi y la Torre de Control web Shield COD.",
+  "description": "Contrato JSON enmascarado entre un asistente conectado al MCP oficial y la app Shield COD. Debe traer real_quotes, preDispatchOrders o ambos. Un pedido solo se carga si su ruta tiene cotización real.",
   "type": "object",
-  "required": ["source", "preDispatchOrders"],
+  "required": ["source"],
+  "anyOf": [
+    { "required": ["real_quotes"] },
+    { "required": ["preDispatchOrders"] }
+  ],
   "properties": {
     "source": {
       "type": "string",
-      "description": "Identificador de origen (ej. 'dropi-mcp v0.1.0 - salida enmascarada')"
+      "description": "Origen, ej. 'dropi-mcp v0.1.0 - salida enmascarada'"
+    },
+    "real_quotes": {
+      "type": "object",
+      "description": "Cotizaciones reales de quote_shipping(cash_on_delivery=true). Clave: <CIUDAD>_<product_id>_<precio>.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["city", "product_id", "retail_price", "cash_on_delivery", "carriers"],
+        "properties": {
+          "city": { "type": "string" },
+          "cod_dane": { "type": "string" },
+          "product_id": { "type": "integer" },
+          "retail_price": { "type": "number" },
+          "supplier_cost": { "type": "number" },
+          "cash_on_delivery": { "type": "boolean", "const": true },
+          "carriers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["carrier"],
+              "properties": {
+                "carrier": { "type": "string" },
+                "shipping_cost": { "type": ["number", "null"] },
+                "insurance": { "type": ["number", "null"] },
+                "trajectory": { "type": ["string", "null"] },
+                "error": { "type": ["string", "null"], "description": "Motivo literal del rechazo devuelto por quote_shipping" }
+              }
+            }
+          }
+        }
+      }
     },
     "preDispatchOrders": {
       "type": "array",

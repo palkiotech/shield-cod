@@ -1,17 +1,28 @@
-# Ejemplo de Solicitud y Resultado Esperado (≤2.000 caracteres)
+# Ejemplo de solicitud y resultado (≤ 2.000 caracteres)
 
-## Solicitud
-"Conecta al MCP de Dropi en solo lectura. Audita mis pedidos pendientes en Colombia, cotiza envío COD con quote_shipping por ruta, calcula la Ganancia esperada (MEAR), bloquea cualquier pedido que pierda dinero proponiendo precio o combo, y redacta la pregunta para corregir direcciones incompletas. Enmascara todo PII y NO ejecutes create_order sin mi aprobación."
+> Texto para el formulario (1822 caracteres). Cifras reales de `quote_shipping` salvo donde dice "estimada".
 
-## Resultado esperado (enmascarado + HITL)
-Shield COD consulta `list_orders` (`address_validation`), `list_products`, `search_cities`, `list_carriers` y `quote_shipping(cash_on_delivery=true)`:
+```text
+SOLICITUD
+"Conéctate al MCP en solo lectura. Arma el Mapa de Rentabilidad COD de mis 4 productos hacia Bogotá, Medellín, Cali, Barranquilla y Bucaramanga con quote_shipping (cash_on_delivery=true). Marca las rutas que pierden y dime qué hacer. Revisa también mis pedidos pendientes. Enmascara datos personales y NO ejecutes create_order."
 
-| Pedido | Ciudad / Dirección | Riesgo dir. | Ganancia esperada (tarifa real) | Acción HITL |
-|---|---|---|---|---|
-| ORD-SC-1041 | Bogotá · Conjunto Cedros | ALTO (`Failed validation`) | VELOCES: flete \$15.447 · P_e 68% · +\$21.604 | Pedir torre y apto antes de despachar |
-| ORD-SC-1043 | Bucaramanga · Cabecera | BAJO | ENVIA: flete \$20.006 · P_e 84% · +\$27.963 | Lista para aprobar |
-| ORD-SC-1045 | Medellín · Laureles (\$29k) | BAJO | **BLOQUEADO** (-\$7.164 Envía; Interrapidísimo rechaza COD <\$45k) | Subir a \$45.000 (+\$4.778), combo x2 (+\$3.324) o detener envío |
+RESULTADO (datos reales de mi cuenta)
+Claude llama list_products, list_carriers, search_cities, quote_shipping y list_orders:
 
-- **Pregunta sugerida (ORD-SC-1041):** *"¡Hola! Antes de despachar tu pedido #ORD-SC-1041 (Secador 5 en 1) hacia Bogotá, ¿nos confirmas torre y apartamento para asegurar entrega sin retrasos?"*
-- **Salida segura:** al pulsar **[Aprobar, guardar y abrir WhatsApp]**, registra la decisión en el Historial HITL (0% PII) y abre `https://wa.me/?text=...` sin teléfono expuesto.
-- **Resumen:** 5 de 6 pedidos con alerta antes de enviar; impacto proyectado de **70 a 79 entregadas por cada 100 (-31% devoluciones)**. `create_order` permanece bloqueado hasta confirmación expresa.
+| Ruta | Mejor tarifa COD | Si se entrega | Veredicto |
+|---|---|---|---|
+| Secador $119.900 → Bogotá | VELOCES $15.447 | $49.454 | Rentable |
+| Tensiómetro $79.900 → Barranquilla | ENVIA $18.206 | $33.795 | Rentable (VELOCES no disponible) |
+| Fenogreco $29.000 → Medellín | ENVIA $14.346 | $154 | PIERDE: Interrapidísimo rechaza COD < $45.000 |
+| Gorra $26.000 → Bogotá | ENVIA $12.848 | −$1.848 | PIERDE aunque se entregue |
+
+"Si se entrega" = precio − costo − flete, antes de comisión.
+
+Recomendación para el fenogreco (estimada con probabilidad de entrega supuesta, porque la cuenta no tiene historial): ganancia esperada −$6.031 por pedido. Punto de equilibrio $36.700. Opciones: subir a $43.000 (+$4.968) o combo ×2 a $58.000 (+$5.009). Si llega un pedido así, Shield COD bloquea el despacho hasta que yo elija.
+
+Pedidos: list_orders devolvió 0 (cuenta nueva). La demo usa pedidos simulados y enmascarados; en ellos detecta direcciones sin torre o apartamento y redacta la pregunta al comprador.
+
+Total: 12 rutas, 58 tarifas, 26 rechazos. Los dos productos baratos pierden en sus 6 rutas; los de ticket alto son rentables en las 6 suyas. Pendiente: 8 de 20 rutas sin cotizar; no se inventan.
+
+Control: cada acción requiere mi aprobación, queda en el historial sin datos personales y abre WhatsApp sin teléfono en el enlace. create_order: bloqueado.
+```

@@ -1,7 +1,8 @@
 import { auditColombianAddress } from "./engine/addressAuditor.js";
-import { evaluateCarriersMEAR, suggestFixes } from "./engine/mearRouter.js";
+import { evaluateCarriersMEAR, suggestFixes, PE_SOURCE_LABEL } from "./engine/mearRouter.js";
 import { rankNovelties } from "./engine/noveltyRadar.js";
-import { calculateImpact, DEFAULT_IMPACT_PARAMS } from "./engine/impactModel.js";
+import { calculateImpact, calculateScenarios, DEFAULT_IMPACT_PARAMS, IMPACT_SCENARIOS } from "./engine/impactModel.js";
+import { buildProfitMap, buildPendingQuotesPrompt } from "./engine/profitMap.js";
 import {
   buildSafeWhatsAppUrl,
   formatCOP,
@@ -9,7 +10,7 @@ import {
   maskPhone,
   sanitizeTextNoPII
 } from "./engine/maskPrivacy.js";
-import { loadAiConfig, runSmartAddressAudit, saveAiConfig } from "./ai/providerAdapter.js";
+import { DEFAULT_CLAUDE_MODEL, loadAiConfig, runSmartAddressAudit, saveAiConfig } from "./ai/providerAdapter.js";
 
 const state = {
   quotes: null,
@@ -21,9 +22,14 @@ const state = {
   noveltyTabState: new Map(), // orderId -> 'buyer' | 'carrier'
   hitlLog: [],
   impactParams: { ...DEFAULT_IMPACT_PARAMS },
+  impactScenario: "base",
+  selectedMapCell: null, // { productId, city }
   aiConfig: loadAiConfig(),
   pendingHitl: null
 };
+
+const MODULE_PREDISPATCH = "2. Antes de enviar";
+const MODULE_NOVELTIES = "3. Novedades";
 
 async function init() {
   const [quotesResp, ordersResp] = await Promise.all([
@@ -46,6 +52,8 @@ async function init() {
   bindHitlModal();
   bindAuditExport();
   bindMcpImporter();
+  bindProfitMap();
+  bindScenarioButtons();
   renderImpactSliders();
 
   updateEngineBadge();
@@ -54,6 +62,7 @@ async function init() {
 
 function renderAll() {
   renderKpis();
+  renderProfitMap();
   renderPreDispatchList();
   renderPreDispatchDetail();
   renderNovelties();
@@ -96,7 +105,157 @@ function renderKpis() {
   document.getElementById("count-audit").textContent = String(state.hitlLog.length);
 }
 
-/* ==================== 1. ANTES DE ENVIAR ==================== */
+/* ==================== 1. MAPA DE RENTABILIDAD COD ==================== */
+
+function renderProfitMap() {
+  const map = buildProfitMap(state.quotes);
+  const s = map.summary;
+
+  document.getElementById("count-map").textContent = String(s.loses + s.noCod);
+  document.getElementById("map-summary").innerHTML = `
+    <div class="map-stat"><span class="eyebrow">Rutas cotizadas (reales)</span><strong class="mono">${s.quotedRoutes} / ${s.totalRoutes}</strong></div>
+    <div class="map-stat ok"><span class="eyebrow">Rentables</span><strong class="mono">${s.rentable}</strong></div>
+    <div class="map-stat warn"><span class="eyebrow">Margen bajo</span><strong class="mono">${s.lowMargin}</strong></div>
+    <div class="map-stat high"><span class="eyebrow">Pierden dinero / sin COD</span><strong class="mono">${s.loses + s.noCod}</strong></div>
+    <div class="map-stat"><span class="eyebrow">Transportadoras que no aceptan</span><strong class="mono">${s.carrierRejections}</strong></div>
+  `;
+
+  const head = `<tr><th>Producto</th>${map.cities.map((c) => `<th>${escapeHtml(c.name)}</th>`).join("")}</tr>`;
+  const body = map.rows
+    .map((row) => {
+      const p = row.product;
+      const cells = row.cells
+        .map((cell) => {
+          const isSel =
+            state.selectedMapCell &&
+            state.selectedMapCell.productId === p.id &&
+            state.selectedMapCell.city === cell.city.name;
+          if (!cell.route) {
+            return `<td><div class="map-cell is-pending" title="Ruta sin cotizar todavía">
+                <span class="badge badge-sim">Sin cotizar</span>
+                <span class="muted small">Cotízala con el MCP</span>
+              </div></td>`;
+          }
+          const r = cell.route;
+          const best = r.mear.recommended;
+          return `<td><button class="map-cell sev-${cell.verdict.sev} ${isSel ? "is-selected" : ""}" data-product="${p.id}" data-city="${escapeHtml(cell.city.name)}">
+              <span class="badge ${cell.verdict.badge}">${cell.verdict.label}</span>
+              <span class="map-cell-main mono">${best ? formatCOP(best.mear) : "—"}</span>
+              <span class="muted small">${best ? `${escapeHtml(best.carrier)} · flete ${formatCOP(best.shippingCost)}` : "Ninguna acepta COD"}</span>
+              <span class="muted small">${r.availableCount}/${r.totalCarriers} aceptan contraentrega</span>
+            </button></td>`;
+        })
+        .join("");
+      return `<tr>
+          <th class="map-product">
+            <div>${escapeHtml(p.name)}</div>
+            <div class="muted small mono">Venta ${formatCOP(p.retail_price)} · costo ${formatCOP(p.supplier_cost)}</div>
+          </th>${cells}</tr>`;
+    })
+    .join("");
+
+  document.getElementById("profit-map").innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+  document.getElementById("map-pending-note").innerHTML = s.pendingRoutes
+    ? `${s.pendingRoutes} rutas sin cotizar. No se estiman: copia el prompt, ejecútalo en Claude conectado al MCP y pega el JSON en <strong>6. Conexión MCP</strong>.`
+    : "Todas las rutas del mapa tienen cotización real.";
+
+  document.querySelectorAll("#profit-map .map-cell[data-product]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedMapCell = { productId: Number(btn.dataset.product), city: btn.dataset.city };
+      renderProfitMap();
+    });
+  });
+
+  renderMapDetail(map);
+}
+
+function renderMapDetail(map) {
+  const el = document.getElementById("map-detail");
+  let cell = null;
+  if (state.selectedMapCell) {
+    const row = map.rows.find((r) => r.product.id === state.selectedMapCell.productId);
+    cell = row?.cells.find((c) => c.city.name === state.selectedMapCell.city && c.route) || null;
+  }
+  if (!cell) {
+    // Por defecto muestra la ruta más crítica cotizada
+    const quoted = map.rows.flatMap((r) => r.cells).filter((c) => c.route);
+    cell =
+      quoted.find((c) => c.verdict.key === "PIERDE" || c.verdict.key === "SIN_COD") ||
+      quoted.find((c) => c.verdict.key === "MARGEN_BAJO") ||
+      quoted[0] ||
+      null;
+  }
+  if (!cell) {
+    el.innerHTML = `<p class="muted">Aún no hay rutas cotizadas.</p>`;
+    return;
+  }
+
+  const r = cell.route;
+  const p = cell.product;
+  const best = r.mear.recommended;
+  const rows = r.mear.rankedCarriers
+    .map((c) => {
+      if (!c.available) {
+        return `<tr class="is-unavailable"><td class="mono">${escapeHtml(c.carrier)}</td><td colspan="4" class="small">${escapeHtml(c.error)}</td></tr>`;
+      }
+      const isRec = best && c.carrier === best.carrier;
+      return `<tr class="${isRec ? "is-recommended" : ""}">
+          <td class="mono"><strong>${escapeHtml(c.carrier)}</strong> ${isRec ? '<span class="badge badge-brand">Mejor</span>' : ""}</td>
+          <td class="mono">${formatCOP(c.shippingCost)}</td>
+          <td class="mono">${Math.round(c.pEntrega * 100)}%</td>
+          <td class="mono">${formatCOP(c.lossIfReturned)}</td>
+          <td class="mono"><strong>${formatCOP(c.mear)}</strong></td>
+        </tr>`;
+    })
+    .join("");
+
+  const lossBlock =
+    r.verdict.key === "PIERDE" && r.fixes
+      ? `<div class="alert-banner">
+          <strong>${r.realMarginIfDelivered < 0 ? "Esta ruta pierde dinero incluso si el pedido se entrega." : "Esta ruta pierde dinero."}</strong> Solo con datos reales: venta ${formatCOP(r.order.retailPrice)} − costo ${formatCOP(r.order.supplierCost)} − flete más barato ${formatCOP(r.cheapest.shippingCost)} (${escapeHtml(r.cheapest.carrier)}) = <strong>${formatCOP(r.realMarginIfDelivered)}</strong> si se entrega, y cada devolución cuesta al menos otro flete.
+          Con los supuestos de abajo, la ganancia esperada es <strong>${formatCOP(best.mear)}</strong> por pedido.
+        </div>
+        <div class="fix-grid">
+          <div class="fix-card"><span class="eyebrow">Precio de equilibrio</span><div class="fix-title">${formatCOP(r.fixes.breakEvenPrice)}</div><p class="muted small">Por debajo de este precio, en promedio pierdes.</p></div>
+          <div class="fix-card"><span class="eyebrow">Precio sugerido</span><div class="fix-title">${formatCOP(r.fixes.suggestedPrice)}</div><div class="fix-gain ok">Ganancia esperada: +${formatCOP(r.fixes.profitAtSuggested)}</div></div>
+          <div class="fix-card"><span class="eyebrow">Combo</span><div class="fix-title">${r.fixes.combo ? `${r.fixes.combo.units} unidades por ${formatCOP(r.fixes.combo.price)}` : "No alcanza"}</div>${r.fixes.combo ? `<div class="fix-gain ok">Ganancia esperada: +${formatCOP(r.fixes.combo.profit)}</div>` : ""}<p class="muted small">Supone el mismo flete: vuelve a cotizar antes de pautar.</p></div>
+        </div>`
+      : r.verdict.key === "SIN_COD"
+      ? `<div class="alert-banner"><strong>Ninguna transportadora acepta contraentrega en esta ruta.</strong> Un pedido aquí no se puede despachar contra entrega: no lo pautes en esta ciudad.</div>`
+      : `<div class="message-box">Si se entrega, con la tarifa real más barata (${escapeHtml(r.cheapest.carrier)}, ${formatCOP(r.cheapest.shippingCost)}) te quedan <strong class="mono">${formatCOP(r.realMarginIfDelivered)}</strong> (solo datos reales, antes de comisión).</div>`;
+
+  el.innerHTML = `
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">Detalle de la ruta · cotización real quote_shipping</span>
+        <h2>${escapeHtml(p.name)} → ${escapeHtml(cell.city.name)}</h2>
+        <p class="muted">Venta ${formatCOP(r.order.retailPrice)} · Costo ${formatCOP(r.order.supplierCost)} · Código DANE <code>${escapeHtml(r.quote.cod_dane || cell.city.cod_dane)}</code></p>
+      </div>
+      <span class="badge ${r.verdict.badge}">${r.verdict.label}</span>
+    </div>
+    ${lossBlock}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Transportadora</th><th>Flete ida (real)</th><th>Prob. entrega (supuesto)</th><th>Si se devuelve (2×)</th><th>Ganancia esperada</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <p class="muted small">Real: fletes, transportadoras disponibles y motivos de rechazo (quote_shipping, cash_on_delivery=true). Supuestos: probabilidad de entrega (${escapeHtml(PE_SOURCE_LABEL.toLowerCase())}), comisión 3 % y flete de retorno igual al de ida.</p>
+  `;
+}
+
+function bindProfitMap() {
+  document.getElementById("btn-copy-quotes-prompt").addEventListener("click", () => {
+    const map = buildProfitMap(state.quotes);
+    if (!map.pending.length) {
+      showToast("Todas las rutas ya están cotizadas");
+      return;
+    }
+    copyText(buildPendingQuotesPrompt(map), `Prompt copiado: ${map.pending.length} rutas por cotizar con el MCP`);
+  });
+}
+
+/* ==================== 2. ANTES DE ENVIAR ==================== */
 
 function renderPreDispatchList() {
   const listEl = document.getElementById("predispatch-list");
@@ -196,7 +355,7 @@ function renderPreDispatchDetail() {
           Venta: <strong class="mono">${formatCOP(order.retailPrice)}</strong>${order.original ? ` <span class="badge badge-brand">Ajustado (antes ${formatCOP(order.original.retailPrice)})</span>` : ""} · Costo producto: <strong class="mono">${formatCOP(order.supplierCost)}</strong> · Validación MCP: <code>${escapeHtml(order.addressValidation)}</code>
         </p>
       </div>
-      <button class="btn-ghost" id="btn-run-ai-audit">Re-auditar con IA (${escapeHtml(state.aiConfig.provider.toUpperCase())})</button>
+      <button class="btn-ghost" id="btn-run-ai-audit">${escapeHtml(auditButtonLabel())}</button>
     </div>
 
     ${
@@ -247,7 +406,7 @@ function renderPreDispatchDetail() {
                 </div>
                 <div class="winner-metrics mono">
                   <div><span class="eyebrow" style="display:block;margin:0">Flete real</span><strong>${formatCOP(mear.recommended.shippingCost)}</strong></div>
-                  <div><span class="eyebrow" style="display:block;margin:0">Prob. entrega</span><strong>${Math.round(mear.recommended.pEntrega * 100)}%</strong></div>
+                  <div><span class="eyebrow" style="display:block;margin:0">Prob. entrega (supuesto)</span><strong>${Math.round(mear.recommended.pEntrega * 100)}%</strong></div>
                   <div><span class="eyebrow" style="display:block;margin:0">Ganancia esperada</span><strong>${formatCOP(mear.recommended.mear)}</strong></div>
                 </div>
               </div>`
@@ -255,9 +414,11 @@ function renderPreDispatchDetail() {
         }
 
         <div class="muted small" style="margin-top:10px">
-          <strong>Huella oficial (<code>get_customer_fingerprint_profile</code>):</strong>
+          <strong>Huella del comprador (<code>get_customer_fingerprint_profile</code>):</strong>
+          ${mear.fingerprintInfo.isSimulated ? '<span class="badge badge-sim">Simulada en esta demo</span>' : ""}
           ${escapeHtml(mear.fingerprintInfo.buyerTypeLiteral)} · ${escapeHtml(mear.fingerprintInfo.riskLabelLiteral)} (${escapeHtml(mear.fingerprintInfo.summary)})
         </div>
+        <div class="muted small">Fletes y disponibilidad: reales (<code>quote_shipping</code>). Probabilidad de entrega: supuesto por ciudad y transportadora (cuenta sin historial), combinado con la huella cuando existe.</div>
 
         <details class="carrier-details">
           <summary>Ver comparación completa de las 7 transportadoras (cotización real MCP)</summary>
@@ -267,7 +428,7 @@ function renderPreDispatchDetail() {
                 <tr>
                   <th>Transportadora</th>
                   <th>Flete ida real</th>
-                  <th>Prob. entrega</th>
+                  <th>Prob. entrega (supuesto)</th>
                   <th>Si devuelve (2×)</th>
                   <th>Ganancia esperada</th>
                 </tr>
@@ -321,7 +482,7 @@ function renderPreDispatchDetail() {
       state.hitlLog.unshift({
         time: now,
         orderId: order.orderId,
-        module: "1. Antes de enviar",
+        module: MODULE_PREDISPATCH,
         aiRecommendation: "Detener envío: ganancia esperada negativa",
         decision: "DETENIDO",
         protectedCOP: Math.round(Math.abs(mear.recommended?.mear || 0))
@@ -339,7 +500,7 @@ function renderPreDispatchDetail() {
     );
     openHitlModal({
       orderId: order.orderId,
-      module: "1. Antes de enviar",
+      module: MODULE_PREDISPATCH,
       title: `Aprobar decisión — ${order.orderId}`,
       summaryHtml: `
         <strong>Pedido:</strong> ${escapeHtml(order.orderId)} (${escapeHtml(order.city)})<br/>
@@ -521,7 +682,7 @@ function renderNovelties() {
       const prev = state.approvedDecisions.get(item.orderId);
       openHitlModal({
         orderId: item.orderId,
-        module: "2. Novedades",
+        module: MODULE_NOVELTIES,
         title: `Aprobar rescate — ${item.orderId}`,
         summaryHtml: `
           <strong>Pedido:</strong> ${escapeHtml(item.orderId)} · <strong>Transportadora:</strong> ${escapeHtml(item.carrier)}<br/>
@@ -544,7 +705,7 @@ const SLIDER_GROUPS = [
     items: [
       { key: "N", label: "Pedidos COD al mes", hint: "Base N", min: 50, max: 1000, step: 50, fmt: (v) => `${v}` },
       { key: "TE0", label: "Entregas actuales sin ayuda", hint: "Tasa de partida TE₀", min: 0.5, max: 0.85, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` },
-      { key: "avgOneWayFreight", label: "Costo promedio de 1 flete", hint: "Cotización real quote_shipping", min: 14000, max: 25000, step: 500, fmt: (v) => formatCOP(v) }
+      { key: "avgOneWayFreight", label: "Costo promedio de 1 flete", hint: "Promedio real ≈ $18.971 (58 tarifas quote_shipping)", min: 14000, max: 25000, step: 500, fmt: (v) => formatCOP(v) }
     ]
   },
   {
@@ -590,6 +751,8 @@ function renderImpactSliders() {
       const input = item.querySelector("input");
       input.addEventListener("input", () => {
         state.impactParams[def.key] = Number(input.value);
+        state.impactScenario = "personalizado";
+        syncScenarioButtons();
         document.getElementById(`val-${def.key}`).textContent = def.fmt(state.impactParams[def.key]);
         renderImpactResults();
         renderKpis();
@@ -599,13 +762,32 @@ function renderImpactSliders() {
     wrap.appendChild(box);
   }
 
-  document.getElementById("btn-reset-impact").onclick = () => {
-    state.impactParams = { ...DEFAULT_IMPACT_PARAMS };
-    renderImpactSliders();
-    renderImpactResults();
-    renderKpis();
-    showToast("Valores base restaurados");
-  };
+  document.getElementById("btn-reset-impact").onclick = () => applyScenario("base", "Valores base restaurados");
+}
+
+function applyScenario(key, toastMsg) {
+  const scenario = IMPACT_SCENARIOS[key];
+  if (!scenario) return;
+  state.impactScenario = key;
+  state.impactParams = { ...scenario.params };
+  renderImpactSliders();
+  renderImpactResults();
+  renderKpis();
+  syncScenarioButtons();
+  showToast(toastMsg || `Escenario ${scenario.label.toLowerCase()} aplicado`);
+}
+
+function syncScenarioButtons() {
+  document.querySelectorAll("[data-scenario]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.scenario === state.impactScenario);
+  });
+}
+
+function bindScenarioButtons() {
+  document.querySelectorAll("[data-scenario]").forEach((btn) => {
+    btn.addEventListener("click", () => applyScenario(btn.dataset.scenario));
+  });
+  syncScenarioButtons();
 }
 
 function renderImpactResults() {
@@ -657,7 +839,31 @@ function renderImpactResults() {
       </div>
     </div>
 
-    <p class="muted small">${r.overlapDisclaimer}</p>
+    <div class="sensitivity-box">
+      <div class="step-head" style="margin-bottom:6px">
+        <h3 class="step-title">Sensibilidad: la mejora se sostiene con supuestos más duros</h3>
+        <span class="badge badge-sim">Supuestos, no datos medidos</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>Escenario</th><th>Entregadas por cada 100</th><th>Mejora</th><th>Menos devoluciones</th></tr></thead>
+          <tbody>
+            ${calculateScenarios()
+              .map(
+                (s) => `<tr class="${s.key === state.impactScenario ? "is-recommended" : ""}">
+                  <td><strong>${escapeHtml(s.label)}</strong></td>
+                  <td class="mono">${Math.round(s.baseDelivered)} → ${s.expectedDeliveredRounded}</td>
+                  <td class="mono">+${s.effectiveGain}</td>
+                  <td class="mono">-${Math.round(s.returnsReductionPct)}%</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="muted small">${r.overlapDisclaimer} La tasa de partida (70 %) es un supuesto porque la cuenta es nueva: cámbiala por la tuya cuando tengas historial.</p>
   `;
 }
 
@@ -669,7 +875,7 @@ function renderAuditLog() {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="muted" style="text-align:center;padding:28px">
-          Todavía no has aprobado ningún pedido. Ve a <strong>1. Antes de enviar</strong> o <strong>2. Novedades</strong> y haz clic en <strong>Aprobar</strong> para ver el registro aquí.
+          Todavía no has aprobado ningún pedido. Ve a <strong>2. Antes de enviar</strong> o <strong>3. Novedades</strong> y haz clic en <strong>Aprobar</strong> para ver el registro aquí.
         </td>
       </tr>
     `;
@@ -791,7 +997,7 @@ function bindAiModal() {
   document.getElementById("btn-open-ai").addEventListener("click", () => {
     sel.value = state.aiConfig.provider || "local";
     document.getElementById("ai-gemini-model").value = state.aiConfig.geminiModel || "gemini-2.5-flash";
-    document.getElementById("ai-claude-model").value = state.aiConfig.claudeModel || "claude-3-5-haiku-latest";
+    document.getElementById("ai-claude-model").value = state.aiConfig.claudeModel || DEFAULT_CLAUDE_MODEL;
     document.getElementById("ai-api-key").value = state.aiConfig.apiKey || "";
     syncFields();
     modal.hidden = false;
@@ -820,20 +1026,28 @@ function bindAiModal() {
     };
     saveAiConfig(state.aiConfig);
     updateEngineBadge();
+    renderPreDispatchDetail();
     modal.hidden = true;
-    showToast(`Motor de IA activo: ${state.aiConfig.provider.toUpperCase()}`);
+    showToast(`Motor activo: ${engineLabel()}`);
   });
 }
 
+function engineLabel() {
+  const { provider, apiKey } = state.aiConfig;
+  if (provider === "claude") return apiKey ? "Claude · Activo" : "Claude (sin key → Reglas CO)";
+  if (provider === "gemini") return apiKey ? "Gemini · Activo" : "Gemini (sin key → Reglas CO)";
+  return "Reglas CO · sin IA";
+}
+
+function auditButtonLabel() {
+  const { provider, apiKey } = state.aiConfig;
+  if (provider === "claude" && apiKey) return "Re-auditar con Claude";
+  if (provider === "gemini" && apiKey) return "Re-auditar con Gemini";
+  return "Re-auditar (Reglas CO · conecta Claude para IA)";
+}
+
 function updateEngineBadge() {
-  const lbl = document.getElementById("active-engine-label");
-  if (state.aiConfig.provider === "gemini") {
-    lbl.textContent = state.aiConfig.apiKey ? "Gemini Free · Activo" : "Gemini (sin key → Local)";
-  } else if (state.aiConfig.provider === "claude") {
-    lbl.textContent = state.aiConfig.apiKey ? "Claude API · Activo" : "Claude (sin key → Local)";
-  } else {
-    lbl.textContent = "IA Local · $0";
-  }
+  document.getElementById("active-engine-label").textContent = engineLabel();
 }
 
 function bindMcpImporter() {
@@ -868,37 +1082,106 @@ function bindMcpImporter() {
   document.getElementById("btn-import-mcp-json").addEventListener("click", () => {
     try {
       const parsed = JSON.parse(area.value);
+      const quotesAdded = importRealQuotes(parsed.real_quotes);
       let added = 0;
+      let skipped = 0;
       if (Array.isArray(parsed.preDispatchOrders)) {
         for (const raw of parsed.preDispatchOrders) {
+          const quoteKey = resolveQuoteKey(raw);
+          if (!quoteKey) {
+            // Sin cotización real para esa ruta: no se inventa una; se pide cotizarla primero.
+            skipped++;
+            continue;
+          }
           const clean = {
             ...raw,
-            orderId: sanitizeTextNoPII(raw.orderId || `ORD-MCP-${Date.now()}`),
+            orderId: sanitizeTextNoPII(raw.orderId || `ORD-MCP-${Date.now()}-${added}`),
             buyerAlias: maskBuyerName(raw.buyerAlias, added + 1),
             maskedPhone: maskPhone(raw.maskedPhone || raw.phone),
             addressMasked: sanitizeTextNoPII(raw.addressMasked || raw.direction || ""),
-            quoteKey: raw.quoteKey && state.quotes.real_quotes[raw.quoteKey] ? raw.quoteKey : "BOGOTA_185920_119900"
+            quoteKey
           };
           delete clean.phone;
           delete clean.name;
           delete clean.surname;
+          delete clean.email;
           state.preDispatchOrders.unshift(clean);
           state.auditCache.set(clean.orderId, auditColombianAddress(clean));
           state.selectedOrderId = clean.orderId;
           added++;
         }
       }
-      if (added === 0) {
-        status.textContent = "El JSON no contenía 'preDispatchOrders' válidas.";
+      if (added === 0 && quotesAdded === 0) {
+        status.textContent = skipped
+          ? `${skipped} pedido(s) sin cotización real de su ruta. Cotízala primero (prompt del Mapa COD) y vuelve a importar.`
+          : "El JSON no contenía 'real_quotes' ni 'preDispatchOrders' válidos.";
         return;
       }
       renderAll();
-      status.textContent = `✓ ${added} pedido(s) cargado(s) en 1. Antes de enviar.`;
-      showToast(`${added} pedido(s) enmascarados cargados`);
+      const parts = [];
+      if (quotesAdded) parts.push(`${quotesAdded} cotización(es) real(es) añadidas al Mapa COD`);
+      if (added) parts.push(`${added} pedido(s) cargado(s) en ${MODULE_PREDISPATCH}`);
+      if (skipped) parts.push(`${skipped} pedido(s) omitidos por no tener cotización de su ruta`);
+      status.textContent = `✓ ${parts.join(" · ")}.`;
+      showToast(parts[0]);
     } catch (e) {
       status.textContent = `Error JSON: ${e.message}`;
     }
   });
+}
+
+/** Une cotizaciones reales (formato quote_shipping del snapshot) validando su estructura mínima. */
+function importRealQuotes(realQuotes) {
+  if (!realQuotes || typeof realQuotes !== "object") return 0;
+  let count = 0;
+  for (const [key, q] of Object.entries(realQuotes)) {
+    const valid =
+      q &&
+      typeof q.city === "string" &&
+      Number.isFinite(Number(q.product_id)) &&
+      Number.isFinite(Number(q.retail_price)) &&
+      Number.isFinite(Number(q.supplier_cost)) &&
+      Array.isArray(q.carriers) &&
+      q.carriers.every((c) => typeof c.carrier === "string" && (c.shipping_cost === null || Number.isFinite(Number(c.shipping_cost))));
+    if (!valid) continue;
+    const city = q.city.toUpperCase();
+    state.quotes.real_quotes[sanitizeTextNoPII(key)] = {
+      ...q,
+      city,
+      carriers: q.carriers.map((c) => ({
+        carrier: String(c.carrier).toUpperCase(),
+        shipping_cost: c.shipping_cost === null ? null : Number(c.shipping_cost),
+        insurance: c.insurance ?? null,
+        trajectory: c.trajectory || "",
+        error: c.shipping_cost === null ? String(c.error || "No disponible") : null
+      }))
+    };
+    if (!state.quotes.cities.some((c) => c.name === city)) {
+      state.quotes.cities.push({ id: null, department_id: null, department: "", name: city, cod_dane: q.cod_dane || "" });
+    }
+    if (!state.quotes.products.some((p) => Number(p.id) === Number(q.product_id))) {
+      state.quotes.products.push({
+        id: Number(q.product_id),
+        name: sanitizeTextNoPII(q.product_name || `Producto ${q.product_id}`),
+        category: "",
+        supplier_cost: Number(q.supplier_cost),
+        retail_price: Number(q.retail_price),
+        stock: null,
+        type: "SIMPLE"
+      });
+    }
+    count++;
+  }
+  return count;
+}
+
+function resolveQuoteKey(raw) {
+  if (raw.quoteKey && state.quotes.real_quotes[raw.quoteKey]) return raw.quoteKey;
+  const city = String(raw.city || "").toUpperCase();
+  const match = Object.entries(state.quotes.real_quotes).find(
+    ([, q]) => q.city === city && Number(q.product_id) === Number(raw.productId)
+  );
+  return match ? match[0] : null;
 }
 
 function bindNavigation() {

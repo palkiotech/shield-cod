@@ -1,96 +1,80 @@
-# Shield COD — Control Operativo de Despachos con IA + MCP
+# Shield COD — IA+MCP que previene devoluciones y rescata novedades a tiempo
 
-**Título oficial:** `Shield COD: IA+MCP que previene devoluciones y rescata novedades a tiempo`
+Aplicación web estática + instrucciones de agente para el **MCP oficial de Dropi**. Ayuda a un dropshipper colombiano a **entregar más pedidos contra entrega (COD)**: decide qué vender y a dónde **antes de pautar**, bloquea pedidos que pierden dinero **antes de despachar** y prioriza el rescate de novedades **antes de que se devuelvan**. Toda acción pasa por aprobación humana (HITL).
 
-Aplicación web estática + instrucciones de agente MCP diseñada para **aumentar las órdenes entregadas contra entrega (COD)** mediante control preventivo, cálculo de **Ganancia esperada (MEAR)** con tarifas reales, **bloqueo automático de pedidos que pierden dinero** y rescate priorizado de novedades — **siempre bajo aprobación humana (HITL)**.
+## Qué hace (6 pestañas)
 
----
+1. **Mapa COD (antes de vender):** cruza producto × ciudad con tarifas reales de `quote_shipping(cash_on_delivery=true)`. Clasifica cada ruta en *Rentable*, *Margen bajo*, *Pierde dinero*, *Sin COD* o *Sin cotizar*, muestra los rechazos literales de cada transportadora y propone punto de equilibrio, precio sugerido o combo.
+2. **Antes de enviar:** audita la dirección (Claude, o reglas colombianas sin IA si no hay key), calcula la ganancia esperada (MEAR) por transportadora y bloquea pedidos con margen negativo hasta que el humano corrija precio, combo o detenga el envío.
+3. **Novedades:** ordena los pedidos en novedad por horas restantes y genera mensaje al comprador (`https://wa.me/?text=...`, sin teléfono en la URL) + nota técnica para la transportadora.
+4. **Resultados:** modelo de impacto con fórmula y supuestos editables; escenarios **pesimista 73 / base 79 / optimista 86** entregas por cada 100 pedidos (partida 70).
+5. **Historial HITL:** recomendación vs. decisión humana, solo en memoria de sesión, exportable a CSV/JSON.
+6. **Conexión MCP:** importador de JSON enmascarado (`real_quotes` y/o `preDispatchOrders`) y matriz Real vs. Supuesto vs. Simulado.
 
-## Qué resuelve Shield COD
-
-1. **1. Antes de enviar (Prevención + Rentabilidad):**
-   - Audita direcciones colombianas (`list_orders` con filtro `address_validation`) para detectar falta de placa, barrio o torre/apartamento antes de generar guía.
-   - Compara las transportadoras habilitadas con **tarifas reales de `quote_shipping`** y calcula la **Ganancia esperada (Margen Esperado Ajustado al Riesgo — MEAR)** descontando el doble flete de devolución y usando la señal oficial de `get_customer_fingerprint_profile`.
-   - **Bloquea pedidos con margen negativo** y propone soluciones calculadas al instante (**subir precio**, **vender combo** o **detener envío**).
-2. **2. Novedades (Rescate por reloj):**
-   - Prioriza pedidos en tránsito por horas restantes antes de retorno a origen y genera doble salida asistida: **mensaje al comprador** y **nota técnica** para la transportadora.
-   - Al hacer clic en **Aprobar, guardar y abrir WhatsApp**, registra la decisión en el historial y abre `https://wa.me/?text=...` con el mensaje revisado (**cero teléfono expuesto en la URL**).
-3. **3. Resultados (Impacto estimado):**
-   - Simulador interactivo con supuestos editables: **de 70 a 79 entregas por cada 100 pedidos** (**31 % menos devoluciones**: de 30 a ~21) + ahorro estimado en doble flete.
-4. **4. Historial HITL:**
-   - Bitácora auditable solo en memoria de sesión (recomendación IA vs. decisión humana, exportable a CSV y JSON, **cero base de datos de compradores**).
-5. **5. Conexión MCP & Multi-Modelo:**
-   - Importador de JSON enmascarado desde cualquier asistente MCP + matriz oficial **Real vs. Simulado** + selector de IA sin suscripción obligatoria (**IA Local \$0**, **Gemini Free API** o **Claude API**).
-
----
-
-## Cómo vincularlo a tu propia cuenta Dropi y tu IA (2 minutos)
-
-Cualquier usuario puede descargar este repositorio y conectarlo a **su propia cuenta de Dropi** y **su propio asistente (Claude, Antigravity o Gemini)**:
-
-1. **Conecta el MCP oficial de Dropi (una sola vez):**
-   - En **Claude.ai / Claude Desktop**, agrega el conector remoto `https://mcp.dropi.co/mcp` (o copia la configuración de [`mcp.example.json`](./mcp.example.json) en tu cliente MCP) e inicia sesión OAuth con tu cuenta de Dropi.
-2. **Carga las instrucciones del agente (una sola vez):**
-   - Copia el contenido de [`prompts/shield_cod_mcp_system_prompt.md`](./prompts/shield_cod_mcp_system_prompt.md) como instrucciones de tu Proyecto en Claude o regla en Antigravity.
-3. **Usa Shield COD cada día:**
-   - Pídele a tu asistente: *"Ejecuta Shield COD sobre mis pedidos pendientes de hoy en formato JSON enmascarado"*.
-   - Pega la salida en la pestaña **`5. Conexión MCP`** y haz clic en **"Cargar pedidos en la app"**.
-   - *(Opcional)* Pulsa **`IA Local · $0`** arriba a la derecha si quieres conectar tu API key gratuita de **Gemini** o **Claude** en memoria de sesión.
-
----
-
-## Cómo ejecutar en local o publicar en GitHub Pages
-
-### En local
-```bash
-npx serve .
-# o con Python:
-python -m http.server 8080
+### Fórmula de ganancia esperada (MEAR)
 ```
-Abre `http://localhost:8080` (funciona en ventana de incógnito sin API keys ni backend).
+MEAR = P_e × (Precio − Costo − Flete_ida − Comisiones) − (1 − P_e) × (Flete_ida + Flete_retorno)
+```
+Fletes: reales (`quote_shipping`). Comisión: 3 %. Flete de retorno = flete de ida (supuesto). P_e: **supuesto** por ciudad/transportadora mientras la cuenta no tenga historial; se reemplaza con `analyze_sales`.
 
-### En GitHub Pages (gratis)
-1. Sube esta carpeta `shield-cod/` a un repositorio público nuevo y exclusivo (ej. `palkiotech/shield-cod`).
-2. En GitHub ve a **Settings → Pages → Build and deployment → Deploy from a branch (`main` / `/ (root)`)**.
-3. Tu enlace público quedará activo en `https://palkiotech.github.io/shield-cod/`.
+## Qué es real y qué no
 
----
+| Real (MCP) | Supuesto | Simulado |
+|---|---|---|
+| Catálogo, 7 transportadoras, 5 ciudades DANE, estados, 58 tarifas COD y 26 rechazos en 12 rutas, `list_orders` (0 órdenes) | P_e por ciudad/transportadora, tasa de partida 70 %, parámetros del modelo de impacto | 6 pedidos pre-despacho, 4 novedades, huella del comprador en la demo, reloj de horas |
 
-## Estructura organizada del repositorio
+Detalle completo en [`docs/matriz_real_vs_simulado.md`](./docs/matriz_real_vs_simulado.md). El Mapa nunca inventa tarifas: las rutas no cotizadas se muestran como "Sin cotizar".
+
+## Cómo usarlo con tu propia cuenta
+
+1. Conecta el MCP `https://mcp.dropi.co/mcp` en Claude (ver [`mcp.example.json`](./mcp.example.json)) e inicia sesión OAuth.
+2. Carga [`prompts/shield_cod_mcp_system_prompt.md`](./prompts/shield_cod_mcp_system_prompt.md) como instrucciones del proyecto.
+3. Completa el Mapa: en la pestaña **1. Mapa COD** pulsa **Copiar prompt para cotizar lo pendiente** (o usa [`prompts/prompt_cotizar_mapa.md`](./prompts/prompt_cotizar_mapa.md)), pégalo en Claude y pega el JSON resultante en **6. Conexión MCP → Importar**.
+4. Para pedidos reales: pide a Claude *"Ejecuta Shield COD sobre mis pedidos pendientes en JSON enmascarado"* e impórtalos igual. Un pedido solo se carga si su ruta tiene cotización real.
+5. *(Opcional)* Botón de motor arriba a la derecha: pega tu API key de Claude (se guarda solo en `sessionStorage`). Sin key, la auditoría usa **Reglas CO (sin IA)** y así se rotula.
+
+## Ejecutar
+
+```bash
+python -m http.server 8080   # o: npx serve .
+```
+Abre `http://localhost:8080`. Funciona sin backend ni API keys.
+
+**GitHub Pages:** sube `shield-cod/` a un repositorio público → *Settings → Pages → Deploy from a branch (main, /root)*.
+
+## Estructura
 
 ```text
 shield-cod/
-├── index.html                           # Aplicación web Shield COD (entrada GitHub Pages)
-├── mcp.example.json                     # Plantilla lista para conectar https://mcp.dropi.co/mcp
-├── README.md                            # Guía de uso, conexión MCP y despliegue
-├── .gitignore                           # Protege contra fuga de .env, tokens y secretos
-├── assets/
-│   └── styles.css                       # Sistema visual semántico azul/rojo/ámbar/verde
+├── index.html                  # App (6 pestañas)
+├── assets/styles.css
 ├── src/
-│   ├── app.js                           # Interfaz en 5 pestañas, flujo HITL y WhatsApp seguro
-│   ├── ai/
-│   │   └── providerAdapter.js           # Motor multi-modelo: Local $0 | Gemini Free | Claude API
+│   ├── app.js                  # Interfaz, HITL, importador
+│   ├── ai/providerAdapter.js   # Claude (principal) | Reglas CO sin IA | Gemini opcional
 │   ├── engine/
-│   │   ├── addressAuditor.js            # Auditor geográfico de direcciones en Colombia
-│   │   ├── mearRouter.js                # Ganancia esperada (MEAR) + soluciones precio/combo
-│   │   ├── noveltyRadar.js              # Priorización por reloj límite + doble salida
-│   │   ├── impactModel.js               # Modelo de impacto (entregas y % menos devoluciones)
-│   │   └── maskPrivacy.js               # Enmascarado PII + enlaces wa.me/?text=... seguros
+│   │   ├── profitMap.js        # Mapa de Rentabilidad COD
+│   │   ├── mearRouter.js       # Ganancia esperada + precio/combo
+│   │   ├── addressAuditor.js   # Reglas de direcciones colombianas
+│   │   ├── noveltyRadar.js     # Prioridad por reloj + doble salida
+│   │   ├── impactModel.js      # Modelo de impacto y escenarios
+│   │   └── maskPrivacy.js      # Enmascarado de datos personales
 │   └── data/
-│       ├── realQuotesSnapshot.json      # Productos, ciudades DANE y tarifas REALES (quote_shipping)
-│       └── anchoredOrdersDemo.json      # Lote SIMULADO enmascarado anclado en datos reales
+│       ├── realQuotesSnapshot.json   # REAL (MCP, solo lectura)
+│       └── anchoredOrdersDemo.json   # SIMULADO (enmascarado)
 ├── prompts/
-│   ├── shield_cod_mcp_system_prompt.md  # Prompt maestro para Claude / Antigravity / Gemini
-│   ├── schema_json_salida.json          # Contrato JSON enmascarado MCP → App
-│   └── ejemplo_solicitud_resultado.md   # Ejemplo listo para el formulario (≤2.000 car.)
+│   ├── shield_cod_mcp_system_prompt.md
+│   ├── prompt_cotizar_mapa.md
+│   ├── sesion_verificacion_mcp.md
+│   ├── schema_json_salida.json
+│   └── ejemplo_solicitud_resultado.md
 └── docs/
-    ├── matriz_real_vs_simulado.md       # Inventario de 11 tools MCP y tabla Real vs. Simulado
-    └── modelo_impacto_35.csv            # Hoja de cálculo auditable del modelo de impacto
+    ├── matriz_real_vs_simulado.md
+    └── modelo_impacto_35.csv
 ```
 
----
-
 ## Privacidad y cumplimiento
-- **Cero marca Dropi** en el nombre, logotipo o interfaz.
-- **Cero base de datos de compradores:** toda información está enmascarada y el historial HITL vive únicamente en memoria de sesión.
-- **Control humano obligatorio:** `create_order` permanece bloqueado sin confirmación expresa por operación.
+
+- Sin marca de terceros en nombre, logo o interfaz.
+- Sin base de datos de compradores: datos enmascarados; historial solo en memoria de sesión.
+- `create_order` bloqueado: requiere confirmación humana expresa por operación y la demo nunca lo ejecuta.
+- API keys solo en `sessionStorage`; nunca en el código ni en el repositorio.

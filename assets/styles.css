@@ -1108,3 +1108,135 @@ details.carrier-details summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== Mapa de Rentabilidad COD ==================== */
+.map-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.map-stat {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-stat strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.map-stat.ok strong { color: var(--ok-text); }
+.map-stat.warn strong { color: var(--warn-text); }
+.map-stat.high strong { color: var(--danger-text); }
+
+.map-table th,
+.map-table td {
+  vertical-align: top;
+  padding: 8px;
+}
+
+.map-table th.map-product {
+  font-family: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.82rem;
+  color: var(--text);
+  background: var(--surface);
+  min-width: 190px;
+}
+
+.map-cell {
+  width: 100%;
+  min-width: 140px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color 180ms var(--ease), background 180ms var(--ease), transform 180ms var(--ease);
+}
+
+button.map-cell:hover {
+  background: var(--surface-soft);
+  transform: translateY(-1px);
+}
+
+.map-cell.sev-ok { border-left-color: #1a9d5a; }
+.map-cell.sev-warn { border-left-color: #f0a000; }
+.map-cell.sev-high { border-left-color: #d92d20; background: #fff8f7; }
+.map-cell.is-selected { box-shadow: 0 0 0 2px var(--accent); }
+
+.map-cell.is-pending {
+  cursor: default;
+  border-style: dashed;
+  border-left-style: dashed;
+  background: transparent;
+}
+
+.map-cell-main {
+  font-size: 1.02rem;
+  font-weight: 800;
+}
+
+.map-cell .muted {
+  margin: 0;
+}
+
+/* Escenarios de impacto */
+.scenario-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.scenario-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.scenario-btn.is-active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.scenario-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sensitivity-box {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1060px) {
+  .map-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
