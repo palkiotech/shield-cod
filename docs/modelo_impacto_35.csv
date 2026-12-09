@@ -1,0 +1,20 @@
+seccion,variable,descripcion,valor,unidad,fuente_o_supuesto
+Parametros_base,N,Ordenes COD evaluadas por mes,100,ordenes,Base normalizada por cada 100 pedidos
+Parametros_base,TE0,Tasa de entrega actual de partida,0.70,proporcion,Supuesto conservador (cuenta nueva con 0 ordenes)
+Parametros_prevencion,p_dir,Porcentaje de ordenes con direccion incompleta pre-despacho,0.12,proporcion,Supuesto operativo / medible via address_validation
+Parametros_prevencion,f_dir,Porcentaje de direcciones incompletas que terminan en devolucion,0.50,proporcion,Supuesto conservador
+Parametros_prevencion,c_dir,Porcentaje de compradores que completan el dato al ser contactados,0.60,proporcion,Supuesto conservador
+Parametros_rescate,p_nov,Porcentaje de ordenes que entran en novedad en transito,0.15,proporcion,Supuesto operativo
+Parametros_rescate,r0,Tasa de rescate de novedades sin priorizacion ni doble salida,0.30,proporcion,Supuesto linea base
+Parametros_rescate,r1,Tasa de rescate con Radar + reloj + wa.me + nota tecnica,0.55,proporcion,Supuesto con Shield COD
+Parametros_router,delta_p_router,Puntos porcentuales ganados por mejor transportadora (MEAR + quote_shipping),0.02,proporcion,Supuesto conservador (+2 pp)
+Parametros_financieros,flete_ida_promedio_cop,Flete ida COD promedio real cotizado en Colombia,18500,COP,Promedio real de quote_shipping (Bogota/Medellin/Cali/Barranquilla/Bucaramanga)
+Parametros_financieros,doble_flete_devolucion_cop,Costo estimado por devolucion (flete ida + flete retorno),37000,COP,Flete ida + retorno (factor conservador 2x)
+Resultado,Entregadas_base,N * TE0,70.00,ordenes,Cifra de partida
+Resultado,Delta_Prevencion,N * p_dir * f_dir * c_dir,3.60,ordenes,Aporte Auditor Geografico Pre-Despacho
+Resultado,Delta_Rescate,N * p_nov * (r1 - r0),3.75,ordenes,Aporte Radar de Novedades + Doble Salida
+Resultado,Delta_Router,N * delta_p_router,2.00,ordenes,Aporte Smart Carrier Router (MEAR)
+Resultado,Delta_Total_Entregas,Delta_Prevencion + Delta_Rescate + Delta_Router,9.35,ordenes,Mejora total estimada (+9.35 pp)
+Resultado,Entregadas_esperada,Entregadas_base + Delta_Total_Entregas,79.35,ordenes,Cifra esperada conservadora (~79 entregadas por cada 100)
+Resultado_secundario,Fletes_devolucion_evitados_mes,Delta_Total_Entregas * doble_flete_devolucion_cop,345950,COP,Dato financiero secundario (criterio 35% mide ordenes entregadas)
+Nota,Solapamiento,Efectos de prevencion y rescate pueden solaparse parcialmente; se reporta estimado conservador de +9 entregas por cada 100,9,ordenes,Declaracion metodologica transparente

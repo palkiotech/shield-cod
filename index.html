@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shield COD — Control Operativo de Despachos</title>
+    <meta
+      name="description"
+      content="Shield COD: Previene devoluciones antes de enviar, elige la mejor transportadora por margen real y rescata novedades a tiempo con IA y MCP."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body>
+    <!-- Clean Sticky Header -->
+    <header class="top-header">
+      <div class="header-inner">
+        <div class="brand-cluster">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2.5L4.5 5.8v5.8c0 5.1 3.2 9.4 7.5 10.9 4.3-1.5 7.5-5.8 7.5-10.9V5.8L12 2.5z" />
+              <path d="M9 12.2l2.1 2.1 4.2-4.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name">Shield COD</div>
+            <div class="brand-sub">Control Operativo de Despachos</div>
+          </div>
+        </div>
+
+        <nav class="tab-nav" role="tablist" aria-label="Flujo de Shield COD">
+          <button class="tab-btn is-active" data-tab="predispatch" role="tab" aria-selected="true">
+            <span>1. Antes de enviar</span>
+            <span class="tab-count" id="count-predispatch">6</span>
+          </button>
+          <button class="tab-btn" data-tab="novelties" role="tab" aria-selected="false">
+            <span>2. Novedades</span>
+            <span class="tab-count warn" id="count-novelties">4</span>
+          </button>
+          <button class="tab-btn" data-tab="impact" role="tab" aria-selected="false">
+            <span>3. Resultados</span>
+          </button>
+          <button class="tab-btn" data-tab="audit" role="tab" aria-selected="false">
+            <span>4. Historial HITL</span>
+            <span class="tab-count" id="count-audit">0</span>
+          </button>
+          <button class="tab-btn" data-tab="mcp" role="tab" aria-selected="false">
+            <span>5. Conexión MCP</span>
+          </button>
+        </nav>
+
+        <div class="status-cluster">
+          <button class="engine-pill" id="btn-open-ai" title="Cambiar motor de IA (Local gratis, Gemini Free o Claude)">
+            <span class="dot"></span>
+            <span id="active-engine-label">IA Local · $0</span>
+          </button>
+          <span class="privacy-pill" title="Cero datos personales reales expuestos · Control Humano obligatorio">
+            0% PII · HITL
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Intro + Compact Transparency Bar -->
+      <section class="intro-band" aria-label="Resumen operativo y transparencia">
+        <div class="intro-text">
+          <strong>¿Qué hace Shield COD?</strong> Revisa direcciones y elige la transportadora más rentable antes de enviar, o rescata novedades a tiempo — <em>siempre con tu aprobación</em>.
+        </div>
+        <div class="transparency-pills">
+          <span class="badge badge-real">REAL MCP: Catálogo, 7 transportadoras y tarifas quote_shipping</span>
+          <span class="badge badge-sim">SIMULADO: Lote enmascarado (cuenta nueva) y reloj</span>
+          <span class="badge badge-hitl">HITL: create_order bloqueado</span>
+        </div>
+      </section>
+
+      <!-- 3 Clean Executive KPI Cards -->
+      <section class="kpi-grid" aria-label="Resumen del día">
+        <div class="card kpi-card kpi-accent">
+          <span class="eyebrow">Más entregas estimadas</span>
+          <div class="kpi-row">
+            <div class="kpi-main mono" id="kpi-impact-headline">70 → 79</div>
+            <span class="badge badge-real" id="kpi-impact-delta">+9,4 / 100</span>
+          </div>
+          <div class="kpi-caption">Órdenes entregadas por cada 100 pedidos COD</div>
+        </div>
+
+        <div class="card kpi-card">
+          <span class="eyebrow">Pedidos por revisar hoy</span>
+          <div class="kpi-row">
+            <div class="kpi-main mono" id="kpi-review-headline">9 pedidos</div>
+            <span class="badge badge-warn" id="kpi-novelties-risk">$154.456 en fletes en riesgo</span>
+          </div>
+          <div class="kpi-caption" id="kpi-review-caption">5 con alerta antes de enviar · 4 con novedad por vencer</div>
+        </div>
+
+        <div class="card kpi-card">
+          <span class="eyebrow">Aprobadas por ti hoy (HITL)</span>
+          <div class="kpi-row">
+            <div class="kpi-main mono" id="kpi-hitl-count">0</div>
+            <span class="badge badge-brand" id="kpi-hitl-saved">$0 protegido</span>
+          </div>
+          <div class="kpi-caption">Bitácora solo en memoria · cero base de datos de compradores</div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: ANTES DE ENVIAR -->
+      <section class="view-section is-active" id="view-predispatch">
+        <div class="split-layout">
+          <div class="card panel queue-panel">
+            <div class="panel-head">
+              <div>
+                <span class="eyebrow">Lista de pedidos pendientes</span>
+                <h2>Selecciona un pedido</h2>
+              </div>
+              <span class="badge badge-sim">Lote demo</span>
+            </div>
+            <div class="order-list" id="predispatch-list"></div>
+          </div>
+
+          <div class="card panel detail-panel" id="predispatch-detail">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: NOVEDADES -->
+      <section class="view-section" id="view-novelties">
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Pedidos en tránsito con novedad</span>
+              <h2>Rescata primero los que están más cerca de devolverse</h2>
+              <p class="muted">
+                Ordenados por horas restantes antes de retorno a origen. Como el MCP hoy no modifica órdenes existentes, cada tarjeta te entrega el <strong>mensaje listo para el comprador</strong> (en WhatsApp seguro sin teléfono en la URL) y la <strong>nota técnica</strong> para la transportadora.
+              </p>
+            </div>
+            <span class="badge badge-sim">Reloj simulado · Estados reales</span>
+          </div>
+          <div class="novelty-grid" id="novelties-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: IMPACTO 35% -->
+      <section class="view-section" id="view-impact">
+        <div class="card panel" id="impact-results-panel">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="card panel" style="margin-top: 16px">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Ajusta tus supuestos en vivo</span>
+              <h2>¿Cómo se calcula la mejora?</h2>
+              <p class="muted">Mueve cualquier control para simular el tamaño de tu operación. Todos los supuestos son explícitos y conservadores.</p>
+            </div>
+            <button class="btn-ghost" id="btn-reset-impact">Restaurar valores base</button>
+          </div>
+          <div class="slider-groups" id="impact-sliders"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: HISTORIAL HITL -->
+      <section class="view-section" id="view-audit">
+        <div class="card panel">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Control humano auditable · T&amp;C 14(f) y 14(h)</span>
+              <h2>Historial de decisiones aprobadas</h2>
+              <p class="muted">
+                Compara lo que recomendó la IA frente a tu decisión final. Se guarda únicamente en memoria de esta sesión (sin nombres ni teléfonos de compradores).
+              </p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-ghost" id="btn-export-csv">Descargar CSV</button>
+              <button class="btn-ghost" id="btn-export-json">Descargar JSON</button>
+              <button class="btn-ghost danger" id="btn-clear-audit">Limpiar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Hora</th>
+                  <th>Pedido</th>
+                  <th>Etapa</th>
+                  <th>Recomendación IA</th>
+                  <th>Tu decisión</th>
+                  <th>Valor protegido</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: CONEXIÓN MCP & REAL/SIMULADO -->
+      <section class="view-section" id="view-mcp">
+        <div class="mcp-layout">
+          <div class="card panel">
+            <div class="panel-head">
+              <div>
+                <span class="eyebrow">Integración con tu asistente MCP</span>
+                <h2>Importar pedidos enmascarados del MCP</h2>
+              </div>
+              <button class="btn-ghost" id="btn-load-sample-mcp">Cargar ejemplo</button>
+            </div>
+            <p class="muted">
+              Ejecuta el prompt de <strong>Shield COD</strong> en Antigravity, Claude o Gemini conectado a <code>https://mcp.dropi.co/mcp</code> y pega aquí el JSON enmascarado para analizarlo al instante en <strong>1. Antes de enviar</strong>.
+            </p>
+            <textarea
+              id="mcp-json-input"
+              class="code-area mono"
+              rows="9"
+              placeholder='Pega aquí el JSON enmascarado con "preDispatchOrders"...'
+            ></textarea>
+            <div class="inline-actions">
+              <button class="btn-primary" id="btn-import-mcp-json">Cargar pedidos en la app</button>
+              <span class="muted small" id="mcp-import-status"></span>
+            </div>
+          </div>
+
+          <div class="card panel">
+            <div class="panel-head">
+              <div>
+                <span class="eyebrow">Transparencia oficial · T&amp;C 8.3(g)</span>
+                <h2>Qué funciona real hoy vs. qué es simulado</h2>
+              </div>
+              <span class="badge badge-real">11 tools verificados</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>Función</th>
+                    <th>Estado</th>
+                    <th>Herramienta MCP / Fuente</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Catálogo, stock y costos</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="mono small">list_products, list_categories</td>
+                  </tr>
+                  <tr>
+                    <td>7 transportadoras y tarifas COD</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="mono small">list_carriers, search_cities, quote_shipping</td>
+                  </tr>
+                  <tr>
+                    <td>Filtro dirección y 207 estados</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="mono small">list_orders, list_statuses, get_order</td>
+                  </tr>
+                  <tr>
+                    <td>Huella digital oficial entrega/devolución</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="mono small">get_customer_fingerprint_profile</td>
+                  </tr>
+                  <tr>
+                    <td>Auditoría IA y redacción</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="small">Local $0 / Gemini Free / Claude API</td>
+                  </tr>
+                  <tr>
+                    <td>WhatsApp asistido sin teléfono</td>
+                    <td><span class="badge badge-real">Real</span></td>
+                    <td class="mono small">wa.me/?text=... (clic humano)</td>
+                  </tr>
+                  <tr>
+                    <td>Lote de pedidos y reloj límite</td>
+                    <td><span class="badge badge-sim">Simulado</span></td>
+                    <td class="small">Cuenta nueva (0 órdenes), tarifas reales</td>
+                  </tr>
+                  <tr>
+                    <td>Creación de órdenes reales</td>
+                    <td><span class="badge badge-hitl">Bloqueado</span></td>
+                    <td class="mono small">create_order (requiere aprobación HITL)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Multi-Model AI Config Modal -->
+    <div class="modal-backdrop" id="ai-modal" hidden>
+      <div class="card modal-box panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Sin depender de suscripciones pagas</span>
+            <h2>Elige el motor de IA</h2>
+          </div>
+          <button class="icon-close" id="btn-close-ai" aria-label="Cerrar">✕</button>
+        </div>
+        <p class="muted">
+          Puedes usar el <strong>Modo Local ($0)</strong> sin configurar nada, o conectar tu API key gratuita de <strong>Gemini</strong> o <strong>Claude</strong>. La key se guarda solo en memoria de esta pestaña y nunca se sube al código.
+        </p>
+        <div class="form-stack">
+          <label class="field">
+            <span>Proveedor de IA</span>
+            <select id="ai-provider-select">
+              <option value="local">Modo Local — Heurística Colombiana ($0, sin API key)</option>
+              <option value="gemini">Gemini Free API — Google AI Studio (rápido y gratuito)</option>
+              <option value="claude">Claude API — Anthropic (opcional con tu API key)</option>
+            </select>
+          </label>
+          <label class="field" id="field-gemini-model" hidden>
+            <span>Modelo Gemini</span>
+            <select id="ai-gemini-model">
+              <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado · rápido)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Ultra liviano)</option>
+            </select>
+          </label>
+          <label class="field" id="field-claude-model" hidden>
+            <span>Modelo Claude</span>
+            <select id="ai-claude-model">
+              <option value="claude-3-5-haiku-latest">claude-3-5-haiku-latest (Rápido)</option>
+              <option value="claude-sonnet-4-20250514">claude-sonnet-4-20250514 (Avanzado)</option>
+            </select>
+          </label>
+          <label class="field" id="field-api-key" hidden>
+            <span>API Key (solo en memoria de esta pestaña)</span>
+            <input type="password" id="ai-api-key" placeholder="Pega tu API key para probar en vivo..." autocomplete="off" />
+          </label>
+        </div>
+        <div class="inline-actions right">
+          <button class="btn-ghost" id="btn-clear-key">Borrar key</button>
+          <button class="btn-primary" id="btn-save-ai">Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HITL Approval Modal -->
+    <div class="modal-backdrop" id="hitl-modal" hidden>
+      <div class="card modal-box panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Aprobación humana obligatoria (HITL)</span>
+            <h2 id="hitl-title">Confirmar acción</h2>
+          </div>
+          <button class="icon-close" id="btn-close-hitl" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="hitl-summary" class="hitl-summary"></div>
+        <label class="field">
+          <span>Mensaje sugerido (puedes editarlo antes de aprobar)</span>
+          <textarea id="hitl-editable-text" rows="4" class="code-area"></textarea>
+        </label>
+        <div class="hitl-guard">
+          <strong>Seguridad activa:</strong> Al aprobar, se guarda tu decisión en el historial local y se abre WhatsApp con el mensaje revisado (<code>wa.me/?text=...</code> sin teléfono en la URL), <strong>sin crear órdenes reales ni generar cobros automáticos</strong> (<code>create_order</code> bloqueado).
+        </div>
+        <div class="inline-actions right">
+          <button class="btn-ghost danger" id="btn-hitl-reject">Rechazar</button>
+          <button class="btn-ghost" id="btn-hitl-save-only">Solo guardar</button>
+          <button class="btn-primary" id="btn-hitl-confirm">Aprobar, guardar y abrir WhatsApp ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
+

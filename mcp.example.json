@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dropi": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.dropi.co/mcp"
+      ]
+    }
+  }
+}

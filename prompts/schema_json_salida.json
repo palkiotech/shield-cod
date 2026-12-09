@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ShieldCODMaskedPayload",
+  "description": "Contrato JSON 100% enmascarado entre un asistente conectado al MCP oficial de Dropi y la Torre de Control web Shield COD.",
+  "type": "object",
+  "required": ["source", "preDispatchOrders"],
+  "properties": {
+    "source": {
+      "type": "string",
+      "description": "Identificador de origen (ej. 'dropi-mcp v0.1.0 - salida enmascarada')"
+    },
+    "preDispatchOrders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["orderId", "buyerAlias", "maskedPhone", "city", "addressMasked", "productName", "supplierCost", "retailPrice"],
+        "properties": {
+          "orderId": { "type": "string" },
+          "buyerAlias": { "type": "string", "pattern": "^Comprador #[A-Z0-9]+$" },
+          "maskedPhone": { "type": "string", "description": "Siempre enmascarado, ej: +57 3•• ••• ••42" },
+          "city": { "type": "string" },
+          "department": { "type": "string" },
+          "neighborhood": { "type": "string" },
+          "addressMasked": { "type": "string" },
+          "addressValidation": { "type": "string", "enum": ["Successful validation", "Failed validation", "Manual validation"] },
+          "productId": { "type": "integer" },
+          "productName": { "type": "string" },
+          "supplierCost": { "type": "number" },
+          "retailPrice": { "type": "number" },
+          "quoteKey": { "type": "string" },
+          "defaultCarrier": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "metadata": {
+    "source": "dropi-mcp v0.1.0 (https://mcp.dropi.co/mcp)",
+    "captured_at": "2026-12-08T18:49:38-05:00",
+    "country": "Colombia",
+    "currency": "COP",
+    "tools_used": [
+      "list_carriers",
+      "list_statuses",
+      "list_products",
+      "search_cities",
+      "quote_shipping"
+    ],
+    "note": "Datos 100% reales obtenidos en modo solo lectura sobre la cuenta Dropi Colombia. Cero datos personales de compradores."
+  },
+  "enabled_carriers": [
+    { "id": 6, "name": "VELOCES" },
+    { "id": 2, "name": "ENVIA" },
+    { "id": 3, "name": "INTERRAPIDISIMO" },
+    { "id": 4, "name": "DOMINA" },
+    { "id": 5, "name": "COORDINADORA" },
+    { "id": 7, "name": "99MINUTOS" },
+    { "id": 10, "name": "TCC" }
+  ],
+  "cities": [
+    { "id": 50, "department_id": 3, "department": "Cundinamarca", "name": "BOGOTA", "cod_dane": "11001000" },
+    { "id": 266, "department_id": 13, "department": "Antioquia", "name": "MEDELLIN", "cod_dane": "05001000" },
+    { "id": 1221, "department_id": 12, "department": "Valle del Cauca", "name": "CALI", "cod_dane": "76001000" },
+    { "id": 42, "department_id": 22, "department": "Atlántico", "name": "BARRANQUILLA", "cod_dane": "08001000" },
+    { "id": 56, "department_id": 8, "department": "Santander", "name": "BUCARAMANGA", "cod_dane": "68001000" }
+  ],
+  "products": [
+    {
+      "id": 185920,
+      "name": "Secador 5 en 1 Ergonómico",
+      "category": "Belleza",
+      "supplier_cost": 55000,
+      "retail_price": 119900,
+      "stock": 48,
+      "type": "SIMPLE"
+    },
+    {
+      "id": 459922,
+      "name": "Tensiometro De Brazo Digital Con Voz",
+      "category": "Salud",
+      "supplier_cost": 27900,
+      "retail_price": 79900,
+      "stock": 276,
+      "type": "SIMPLE"
+    },
+    {
+      "id": 2205369,
+      "name": "fenogreco cap x100 natural medix",
+      "category": "Bienestar",
+      "supplier_cost": 14500,
+      "retail_price": 29000,
+      "stock": 97,
+      "type": "SIMPLE"
+    },
+    {
+      "id": 1975180,
+      "name": "Gorra Infantil Dino Peluda",
+      "category": "Bebé",
+      "supplier_cost": 15000,
+      "retail_price": 26000,
+      "stock": 399,
+      "type": "SIMPLE"
+    }
+  ],
+  "real_quotes": {
+    "BOGOTA_185920_119900": {
+      "city": "BOGOTA",
+      "cod_dane": "11001000",
+      "product_id": 185920,
+      "retail_price": 119900,
+      "supplier_cost": 55000,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "VELOCES", "shipping_cost": 15446.5, "insurance": null, "trajectory": "URBANO", "error": null },
+        { "carrier": "DOMINA", "shipping_cost": 15777.9, "insurance": null, "trajectory": "Urbano", "error": null },
+        { "carrier": "ENVIA", "shipping_cost": 16169.5, "insurance": null, "trajectory": "URBANO", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 16368.34, "insurance": null, "trajectory": "URBANO", "error": null },
+        { "carrier": "TCC", "shipping_cost": 16405.4, "insurance": 1798.5, "trajectory": "URBANO", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": 17474.5, "insurance": null, "trajectory": "URBANO", "error": null },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." }
+      ]
+    },
+    "MEDELLIN_459922_79900": {
+      "city": "MEDELLIN",
+      "cod_dane": "05001000",
+      "product_id": 459922,
+      "retail_price": 79900,
+      "supplier_cost": 27900,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "VELOCES", "shipping_cost": 17246.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "ENVIA", "shipping_cost": 18205.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "TCC", "shipping_cost": 19428.5, "insurance": 1198.5, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "DOMINA", "shipping_cost": 20188.6, "insurance": null, "trajectory": "Nacional", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 21857.84, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": 22064.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no ofrece pago contra entrega en esta ciudad." }
+      ]
+    },
+    "CALI_459922_79900": {
+      "city": "CALI",
+      "cod_dane": "76001000",
+      "product_id": 459922,
+      "retail_price": 79900,
+      "supplier_cost": 27900,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "VELOCES", "shipping_cost": 17246.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "ENVIA", "shipping_cost": 18205.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "TCC", "shipping_cost": 19428.5, "insurance": 1198.5, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "DOMINA", "shipping_cost": 20188.6, "insurance": null, "trajectory": "Nacional", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 21857.84, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": 22064.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no ofrece pago contra entrega en esta ciudad." }
+      ]
+    },
+    "BARRANQUILLA_459922_79900": {
+      "city": "BARRANQUILLA",
+      "cod_dane": "08001000",
+      "product_id": 459922,
+      "retail_price": 79900,
+      "supplier_cost": 27900,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "ENVIA", "shipping_cost": 18205.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "TCC", "shipping_cost": 19428.5, "insurance": 1198.5, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "DOMINA", "shipping_cost": 20188.6, "insurance": null, "trajectory": "Nacional", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 21857.84, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": 22064.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "VELOCES", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no ofrece pago contra entrega en esta ciudad." }
+      ]
+    },
+    "BUCARAMANGA_185920_119900": {
+      "city": "BUCARAMANGA",
+      "cod_dane": "68001000",
+      "product_id": 185920,
+      "retail_price": 119900,
+      "supplier_cost": 55000,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "ENVIA", "shipping_cost": 20005.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "TCC", "shipping_cost": 20745.4, "insurance": 1798.5, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "DOMINA", "shipping_cost": 20885.1, "insurance": null, "trajectory": "Nacional", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 23623.34, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": 24264.5, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "VELOCES", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." }
+      ]
+    },
+    "MEDELLIN_2205369_29000": {
+      "city": "MEDELLIN",
+      "cod_dane": "05001000",
+      "product_id": 2205369,
+      "retail_price": 29000,
+      "supplier_cost": 14500,
+      "cash_on_delivery": true,
+      "carriers": [
+        { "carrier": "ENVIA", "shipping_cost": 14346, "insurance": null, "trajectory": "REGIONAL", "error": null },
+        { "carrier": "TCC", "shipping_cost": 18875, "insurance": 645, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "COORDINADORA", "shipping_cost": 21730, "insurance": null, "trajectory": "NACIONAL", "error": null },
+        { "carrier": "INTERRAPIDISIMO", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "Esta transportadora solo acepta envíos con pago contra entrega desde $45.000 COP." },
+        { "carrier": "VELOCES", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." },
+        { "carrier": "DOMINA", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no está disponible para este envío." },
+        { "carrier": "99MINUTOS", "shipping_cost": null, "insurance": null, "trajectory": "", "error": "La transportadora no ofrece pago contra entrega en esta ciudad." }
+      ]
+    }
+  }
+}

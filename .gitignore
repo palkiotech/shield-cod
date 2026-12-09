@@ -1,0 +1,14 @@
+# Entorno y secretos (NUNCA subir al repositorio)
+.env
+.env.*
+*.key
+*.pem
+*token*
+*secret*
+
+# Logs y temporales
+*.log
+node_modules/
+.DS_Store
+Thumbs.db
+scratch/
